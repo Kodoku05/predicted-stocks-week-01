@@ -220,8 +220,11 @@ class Bot:
             f"exposure={exposure:.2f} spy_score={scores['SPY']:+.4%} "
             "weights=" + ",".join(f"{s}:{weights[s]:.3f}" for s in SYMBOLS))
         for symbol in SYMBOLS:
-            self.order(symbol, "buy",
-                       notional=equity * exposure * weights[symbol])
+            notional = equity * exposure * weights[symbol]
+            if notional < 10.0:
+                log(f"skip {symbol}: notional ${notional:.2f} below $10 floor")
+                continue
+            self.order(symbol, "buy", notional=notional)
         self.state.update(entered=True, exited=False, day_equity=equity,
                           peak_equity=equity)
         self.save()
@@ -272,7 +275,8 @@ class Bot:
         self.save()
         gain = equity / base - 1.0
         log(f"hold day={day} equity={equity:.2f} gain={gain:+.4%} "
-            f"peak_gain={peak / base - 1:+.4%} fills={self.state['fills']}")
+            f"peak_gain={peak / base - 1:+.4%} fills={self.state['fills']} "
+            f"(gate >=10, tagged mf1.{self.args.commit8}.<n>)")
         if clock >= exit_from:
             self.exit_all("time exit before close")
         elif gain <= DAY_STOP:
